@@ -128,16 +128,16 @@
         app:layout_constraintTop_toTopOf="@id/playButton" />
 
     <!-- Кнопка "Play" -->
-    <com.google.android.material.button.MaterialButton
+    <com.example.playlistmaker.feature.player.presentation.PlaybackButtonView
         android:id="@+id/playButton"
-        style="@style/DarkLightIcon"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="84dp"
+        android:layout_height="84dp"
         android:layout_marginTop="30dp"
-        app:icon="@drawable/ic_play_button"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/artist_name" />
+        app:layout_constraintTop_toBottomOf="@id/artist_name"
+        app:pauseIconResId="@drawable/ic_pause_button"
+        app:playIconResId="@drawable/ic_play_button"/>
 
     <!-- Кнопка "Избранное" -->
     <com.google.android.material.button.MaterialButton

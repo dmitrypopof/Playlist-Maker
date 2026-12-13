@@ -107,7 +107,7 @@ class AudioPlayerViewModel(
             PlayerState.PLAYING -> pausePlayer()
             PlayerState.PREPARED, PlayerState.PAUSED -> startPlayer()
             PlayerState.DEFAULT -> {
-                // В состоянии DEFAULT ничего не делаем
+                _state.value = AudioPlayerState.Default
             }
         }
     }
