@@ -8,8 +8,7 @@ import com.example.playlistmaker.core.utils.SingleLiveEvent
 import com.example.playlistmaker.feature.media.domain.model.Playlist
 import com.example.playlistmaker.feature.media.domain.usecase.PlaylistsInteractor
 import com.example.playlistmaker.feature.search.domain.model.Track
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -27,23 +26,21 @@ class PlaylistViewModel(
 
     private var currentPlaylist: Playlist? = null
     private var currentTracks: List<Track> = emptyList()
+    private var loadJob: Job? = null
 
     init {
         loadPlaylist()
     }
 
     fun loadPlaylist() {
-        viewModelScope.launch {
-            val playlist = playlistsInteractor.getPlaylistById(playlistId)
-
-            if (playlist == null) {
-                return@launch
-            }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val playlist = playlistsInteractor.getPlaylistById(playlistId)?: return@launch
 
             currentPlaylist = playlist
 
             playlistsInteractor.getTracksByIds(playlist.trackIds)
-                .onEach { tracks ->
+                .collect { tracks ->
                     currentTracks = tracks
                     val durationSum = tracks.sumOf { it.trackTime }
                     val formattedDuration = SimpleDateFormat(
@@ -57,7 +54,6 @@ class PlaylistViewModel(
                         totalDurationMinutes = formattedDuration
                     )
                 }
-                .launchIn(viewModelScope)
         }
     }
 
