@@ -11,4 +11,5 @@
     <color name="yp_light_gray">#E6E8EB</color>
     <color name="YP_Text_Gray">#AEAFB4</color>
     <color name="YP_Black">#1A1B22</color>
+    <color name="player_playback_button_color">@color/black_liquorice</color>
 </resources>

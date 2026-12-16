@@ -242,19 +242,19 @@ class AudioPlayerFragment : Fragment() {
     private fun renderState(state: AudioPlayerState) {
         when (state) {
             is AudioPlayerState.Default -> {
-                binding.playButton.setIconResource(R.drawable.ic_play_button)
+                binding.playButton.setPlaying(false)
             }
             is AudioPlayerState.Content -> {
-                binding.playButton.setIconResource(R.drawable.ic_play_button)
+                binding.playButton.setPlaying(false)
             }
             is AudioPlayerState.Prepared -> {
-                binding.playButton.setIconResource(R.drawable.ic_play_button)
+                binding.playButton.setPlaying(false)
             }
             is AudioPlayerState.Playing -> {
-                binding.playButton.setIconResource(R.drawable.ic_pause_button)
+                binding.playButton.setPlaying(true)
             }
             is AudioPlayerState.Paused -> {
-                binding.playButton.setIconResource(R.drawable.ic_play_button)
+                binding.playButton.setPlaying(false)
             }
             is AudioPlayerState.Progress -> {
                 binding.trackTime.text = state.currentPosition
