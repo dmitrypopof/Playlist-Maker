@@ -1,15 +1,14 @@
 package com.example.playlistmaker.feature.player.presentation
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.widget.Button
 import androidx.annotation.AttrRes
 import androidx.annotation.StyleRes
-import androidx.core.graphics.drawable.toBitmap
 import com.example.playlistmaker.R
 
 class PlaybackButtonView @JvmOverloads constructor(
@@ -19,14 +18,14 @@ class PlaybackButtonView @JvmOverloads constructor(
     @StyleRes defStyleRes: Int = 0,
 ) : View(context, attrs, defStyleAttr, defStyleRes) {
 
-    private val playBitmap: Bitmap?
-    private val pauseBitmap: Bitmap?
-
-    private val imageRect = RectF()
+    private val playDrawable: Drawable?
+    private val pauseDrawable: Drawable?
 
     private var isPlaying: Boolean = false
 
     init {
+        isClickable = true
+        isFocusable = true
         context.theme.obtainStyledAttributes(
             attrs,
             R.styleable.PlaybackButtonView,
@@ -34,33 +33,34 @@ class PlaybackButtonView @JvmOverloads constructor(
             defStyleRes
         ).apply {
             try {
-                playBitmap = getDrawable(R.styleable.PlaybackButtonView_playIconResId)?.toBitmap()
-                pauseBitmap = getDrawable(R.styleable.PlaybackButtonView_pauseIconResId)?.toBitmap()
+                playDrawable = getDrawable(R.styleable.PlaybackButtonView_playIconResId)
+                pauseDrawable = getDrawable(R.styleable.PlaybackButtonView_pauseIconResId)
             } finally {
                 recycle()
             }
         }
+        updateContentDescription()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        imageRect.set(0f, 0f, measuredWidth.toFloat(), measuredHeight.toFloat())
+        playDrawable?.setBounds(0, 0, w, h)
+        pauseDrawable?.setBounds(0, 0, w, h)
     }
 
     override fun onDraw(canvas: Canvas) {
-        val bitmapToDraw = if (isPlaying) pauseBitmap else playBitmap
-        bitmapToDraw?.let { bitmap ->
-            canvas.drawBitmap(bitmap, null, imageRect, null)
-        }
+        val drawableToDraw = if (isPlaying) pauseDrawable else playDrawable
+        drawableToDraw?.draw(canvas)
     }
+
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 return true
             }
+
             MotionEvent.ACTION_UP -> {
-                toggleState()
                 performClick()
                 return true
             }
@@ -69,19 +69,31 @@ class PlaybackButtonView @JvmOverloads constructor(
     }
 
     override fun performClick(): Boolean {
-        super.performClick()
-        return true
+        toggleState()
+        return super.performClick()
+    }
+
+    override fun getAccessibilityClassName(): CharSequence {
+        return Button::class.java.name
     }
 
     fun toggleState() {
         isPlaying = !isPlaying
+        updateContentDescription()
         invalidate()
     }
 
     fun setPlaying(playing: Boolean) {
         if (isPlaying != playing) {
             isPlaying = playing
+            updateContentDescription()
             invalidate()
         }
+    }
+
+    private fun updateContentDescription() {
+        contentDescription = context.getString(
+            if (isPlaying) R.string.playback_button_pause else R.string.playback_button_play
+        )
     }
 }

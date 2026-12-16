@@ -30,6 +30,8 @@
     <string name="genre">Жанр</string>
     <string name="country">Страна</string>
     <string name="default_track_time">00:00</string>
+    <string name="playback_button_play">Воспроизвести</string>
+    <string name="playback_button_pause">Пауза</string>
 
     <!-- Экран Медиатека -->
     <string name="media_title">Медиатека</string>
