@@ -1,5 +1,6 @@
 package com.example.playlistmaker.feature.player.presentation
 
+import android.content.IntentFilter
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -14,6 +15,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.example.playlistmaker.R
+import com.example.playlistmaker.core.utils.NetworkChangeBroadcastReceiver
 import com.example.playlistmaker.databinding.FragmentAudioplayerBinding
 import com.example.playlistmaker.feature.search.domain.model.Track
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -38,6 +40,8 @@ class AudioPlayerFragment : Fragment() {
 
     private var bottomSheetAdapter: BottomSheetPlaylistAdapter? = null
     private lateinit var bottomSheetBehavior: BottomSheetBehavior<LinearLayout>
+    private val networkChangeBroadcastReceiver = NetworkChangeBroadcastReceiver()
+
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -65,8 +69,19 @@ class AudioPlayerFragment : Fragment() {
         displayTrackInfo(track)
     }
 
+    override fun onResume() {
+        super.onResume()
+        ContextCompat.registerReceiver(
+            requireContext(),
+            networkChangeBroadcastReceiver,
+            IntentFilter(NetworkChangeBroadcastReceiver.ACTION_CONNECTIVITY_CHANGE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
     override fun onPause() {
         super.onPause()
+        requireContext().unregisterReceiver(networkChangeBroadcastReceiver)
         viewModel.onPause()
     }
 

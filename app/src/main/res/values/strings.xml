@@ -88,4 +88,7 @@
     <string name="save_playlist_button">Сохранить</string>
 
     <string name="playlist_no_tracks_message">В этом плейлисте нет треков</string>
+
+    <!-- сообщение при потере подключения к интернету -->
+    <string name="no_internet_connection">Отсутствует подключение к интернету</string>
 </resources>

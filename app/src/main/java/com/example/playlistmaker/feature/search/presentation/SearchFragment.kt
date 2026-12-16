@@ -1,6 +1,7 @@
 package com.example.playlistmaker.feature.search.presentation
 
 import android.content.Context
+import android.content.IntentFilter
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -8,11 +9,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.playlistmaker.R
+import com.example.playlistmaker.core.utils.NetworkChangeBroadcastReceiver
 import com.example.playlistmaker.databinding.FragmentSearchBinding
 import com.example.playlistmaker.feature.player.presentation.AudioPlayerFragment
 import com.example.playlistmaker.feature.search.domain.model.Track
@@ -28,6 +31,7 @@ class SearchFragment : Fragment() {
 
     private lateinit var adapter: TrackAdapter
     private lateinit var historyAdapter: TrackAdapter
+    private val networkChangeBroadcastReceiver = NetworkChangeBroadcastReceiver()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -52,12 +56,25 @@ class SearchFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        ContextCompat.registerReceiver(
+            requireContext(),
+            networkChangeBroadcastReceiver,
+            IntentFilter(NetworkChangeBroadcastReceiver.ACTION_CONNECTIVITY_CHANGE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
         if (binding.searchField.text.isNullOrEmpty()) {
             viewModel.refreshHistory()
         } else {
             viewModel.restoreSearchResults()
         }
     }
+
+    override fun onPause() {
+        super.onPause()
+        requireContext().unregisterReceiver(networkChangeBroadcastReceiver)
+    }
+
 
     override fun onDestroyView() {
         super.onDestroyView()
