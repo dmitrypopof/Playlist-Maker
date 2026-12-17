@@ -91,4 +91,9 @@
 
     <!-- сообщение при потере подключения к интернету -->
     <string name="no_internet_connection">Отсутствует подключение к интернету</string>
+
+    <!-- для foreground-сервиса и уведомления аудиоплеера -->
+    <string name="music_service_channel_name">Воспроизведение музыки</string>
+    <string name="music_service_channel_description">Сервис для воспроизведения аудиотреков</string>
+    <string name="music_notification_format">%1$s - %2$s</string>
 </resources>

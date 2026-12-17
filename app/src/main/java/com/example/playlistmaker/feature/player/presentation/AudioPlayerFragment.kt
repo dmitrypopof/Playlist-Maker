@@ -1,12 +1,21 @@
 package com.example.playlistmaker.feature.player.presentation
 
+import android.Manifest
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.os.IBinder
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
@@ -17,6 +26,7 @@ import com.bumptech.glide.Glide
 import com.example.playlistmaker.R
 import com.example.playlistmaker.core.utils.NetworkChangeBroadcastReceiver
 import com.example.playlistmaker.databinding.FragmentAudioplayerBinding
+import com.example.playlistmaker.feature.player.service.MusicService
 import com.example.playlistmaker.feature.search.domain.model.Track
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.gson.Gson
@@ -42,6 +52,23 @@ class AudioPlayerFragment : Fragment() {
     private lateinit var bottomSheetBehavior: BottomSheetBehavior<LinearLayout>
     private val networkChangeBroadcastReceiver = NetworkChangeBroadcastReceiver()
 
+    private var isServiceBound = false
+
+    private val serviceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val binder = service as MusicService.MusicServiceBinder
+            viewModel.setAudioPlayerControl(binder.getService())
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            viewModel.removeAudioPlayerControl()
+        }
+    }
+
+    private val requestPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -55,7 +82,6 @@ class AudioPlayerFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Получаем данные о треке из аргументов фрагмента вместо Intent
         val track = getTrackFromArgs()
         setupBottomSheet()
         setupBottomSheetAdapter()
@@ -67,6 +93,14 @@ class AudioPlayerFragment : Fragment() {
 
         viewModel.loadTrack(track)
         displayTrackInfo(track)
+
+        bindMusicService(track)
+        requestNotificationPermissionIfNeeded()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.onForegrounded()
     }
 
     override fun onResume() {
@@ -82,14 +116,62 @@ class AudioPlayerFragment : Fragment() {
     override fun onPause() {
         super.onPause()
         requireContext().unregisterReceiver(networkChangeBroadcastReceiver)
-        viewModel.onPause()
+
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val isClosing = isRemoving || requireActivity().isFinishing || requireActivity().isChangingConfigurations
+        if (!isClosing) {
+            viewModel.onBackgrounded(hasNotificationPermission())
+        }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        viewModel.removeAudioPlayerControl()
+        unbindMusicService()
+
         bottomSheetAdapter = null
         binding.bottomSheetPlaylistsRecyclerView.adapter = null
         _binding = null
+    }
+
+    private fun bindMusicService(track: Track) {
+        val intent = Intent(requireContext(), MusicService::class.java).apply {
+            putExtra(MusicService.EXTRA_SONG_URL, track.previewUrl ?: "")
+            putExtra(MusicService.EXTRA_ARTIST_NAME, track.artistName)
+            putExtra(MusicService.EXTRA_TRACK_NAME, track.trackName)
+        }
+        isServiceBound = requireContext().bindService(
+            intent,
+            serviceConnection,
+            Context.BIND_AUTO_CREATE
+        )
+    }
+
+    private fun unbindMusicService() {
+        if (isServiceBound) {
+            requireContext().unbindService(serviceConnection)
+            isServiceBound = false
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission()) {
+            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun hasNotificationPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
     }
 
     private fun getTrackFromArgs(): Track {
@@ -140,7 +222,7 @@ class AudioPlayerFragment : Fragment() {
             countryValue.text = track.country
         }
 
-        binding.trackTime.text = track.formattedTime
+        binding.trackTime.text = getString(R.string.default_track_time)
     }
 
     private fun setupBottomSheet() {
@@ -190,20 +272,18 @@ class AudioPlayerFragment : Fragment() {
             viewModel.onFavoriteClicked()
         }
 
-        // открытие Bottom Sheet со списком плейлистов
         binding.addPlaylist.setOnClickListener {
             bottomSheetBehavior.state = BottomSheetBehavior.STATE_COLLAPSED
         }
 
-        // переход на экран создания плейлиста
         binding.newPlaylistInBottomSheetButton.setOnClickListener {
             findNavController().navigate(R.id.action_audioPlayerFragment_to_newPlaylistFragment)
         }
     }
 
     private fun observeState() {
-        viewModel.state.observe(viewLifecycleOwner) { state ->
-            renderState(state)
+        viewModel.playerState.observe(viewLifecycleOwner) { state ->
+            renderPlayerState(state)
         }
     }
 
@@ -213,14 +293,12 @@ class AudioPlayerFragment : Fragment() {
         }
     }
 
-    // подписка на список плейлистов
     private fun observePlaylists() {
         viewModel.playlists.observe(viewLifecycleOwner) { playlists ->
             bottomSheetAdapter?.updatePlaylists(playlists)
         }
     }
 
-    //  подписка на результат добавления трека в плейлист
     private fun observeAddToPlaylistResult() {
         viewModel.addToPlaylistResult.observe(viewLifecycleOwner) { result ->
             if (result != null) {
@@ -230,7 +308,6 @@ class AudioPlayerFragment : Fragment() {
         }
     }
 
-    // ADDED: обработка результата — Toast + закрытие Bottom Sheet при успехе
     private fun handleAddToPlaylistResult(result: AudioPlayerAddToPlaylistResult) {
         when (result) {
             is AudioPlayerAddToPlaylistResult.Added -> {
@@ -254,26 +331,8 @@ class AudioPlayerFragment : Fragment() {
         binding.favouriteButton.setIconResource(iconRes)
     }
 
-    private fun renderState(state: AudioPlayerState) {
-        when (state) {
-            is AudioPlayerState.Default -> {
-                binding.playButton.setPlaying(false)
-            }
-            is AudioPlayerState.Content -> {
-                binding.playButton.setPlaying(false)
-            }
-            is AudioPlayerState.Prepared -> {
-                binding.playButton.setPlaying(false)
-            }
-            is AudioPlayerState.Playing -> {
-                binding.playButton.setPlaying(true)
-            }
-            is AudioPlayerState.Paused -> {
-                binding.playButton.setPlaying(false)
-            }
-            is AudioPlayerState.Progress -> {
-                binding.trackTime.text = state.currentPosition
-            }
-        }
+    private fun renderPlayerState(state: PlayerState) {
+        binding.playButton.setPlaying(state.isPlaying)
+        binding.trackTime.text = state.progress
     }
 }
